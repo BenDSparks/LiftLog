@@ -369,7 +369,7 @@ function vRoutine(){
  if(SI.some(Boolean))h+=`<p class="sm mute" style="margin:10px 0 0">Supersets: do one set of each exercise back to back, then rest.</p>`;
  h+=`<div style="margin-top:14px">`+r.items.map((it,i)=>`<div class="card${ssCls(SI[i])}">${ssHead(SI[i])}<div class="exhead"><img class="thumb" data-img="${esc(it.ex)}" alt="" data-a="ex" data-v="${esc(it.ex)}"><button class="nm grow" data-a="ex" data-v="${esc(it.ex)}">${esc(exName(it.ex))}</button></div>
  <div class="row sm" style="margin-top:6px;gap:4px"><select class="restsel" aria-label="Rest timer" data-f="rest" data-c="r" data-e="${i}">${restOpts(it.rest)}</select><span class="grow"></span>
- <button class="x" aria-label="Move up" data-a="mv" data-e="${i}" data-v="-1" ${i?'':'disabled'}>↑</button><button class="x" aria-label="Move down" data-a="mv" data-e="${i}" data-v="1" ${i<r.items.length-1?'':'disabled'}>↓</button><button class="danger mini" data-a="delex" data-e="${i}">Remove</button></div>
+ <button class="x" aria-label="Move up" data-a="mv" data-e="${i}" data-v="-1" ${i?'':'disabled'}>↑</button><button class="x" aria-label="Move down" data-a="mv" data-e="${i}" data-v="1" ${i<r.items.length-1?'':'disabled'}>↓</button><button class="ghost mini" data-a="repl" data-e="${i}">Replace</button><button class="danger mini" data-a="delex" data-e="${i}">Remove</button></div>
  <textarea class="noteta" rows="1" placeholder="Add a note (form cues, targets…)" aria-label="Note" data-f="note" data-c="r" data-e="${i}">${esc(it.note||'')}</textarea>
  <div class="row" style="justify-content:flex-end;margin-top:-4px">${ssBtn(r.items,i,'r')}</div>
  ${setRows(it.sets,'r',i)}<button class="ghost mini" data-a="addset" data-e="${i}">+ Add set</button></div>`).join('')+`</div>`;
@@ -382,9 +382,10 @@ function filtered(){
 }
 function saveFilters(){local('liftlog.filters',{eq:S.eq,bp:S.bp})}
 function vLibrary(){
- const pk=S.pick,pname=pk==='active'?'this workout':pk&&routine(pk)?(routine(pk).name||'routine'):null;
+ const pk=S.pick,old=pk==='replace'&&S.repl?(routine(S.repl.rid)||{items:[]}).items[S.repl.i]:null,pname=pk==='replace'?'replace':pk==='active'?'this workout':pk&&routine(pk)?(routine(pk).name||'routine'):null;
  let h=`<div class="top"><h1>Exercises</h1>${pname?'<button class="btn" data-a="pickdone">Done</button>':''}</div>`;
- if(pname)h+=`<div class="banner">Tap + to add to <b>${esc(pname)}</b>. Tap a name to see how it’s done.</div>`;
+ if(pk==='replace')h+=`<div class="banner">Pick a replacement for <b>${esc(old?exName(old.ex):'')}</b>. Tap + to choose it, or a name to see it first.</div>`;
+ else if(pname)h+=`<div class="banner">Tap + to add to <b>${esc(pname)}</b>. Tap a name to see how it’s done.</div>`;
  h+=`<input class="search" type="search" id="q" placeholder="Search ${EX.length} exercises or muscles" value="${esc(S.q)}" aria-label="Search exercises">
  <div class="chips" style="margin-top:10px">${EQCHIPS.map(([k,l])=>`<button class="${S.eq===k?'on':''}" data-a="eqc" data-v="${k}">${l}</button>`).join('')}</div>
  <select id="bp" aria-label="Body part" style="margin-bottom:10px"><option value="">All body parts</option>${PARTS.map(m=>`<option ${S.bp===m?'selected':''}>${m}</option>`).join('')}</select>
@@ -464,7 +465,8 @@ function showEx(id){
  if(RR.length)h+=`<h3 style="margin-top:16px">Rep records</h3><p class="sm mute" style="margin:2px 0 6px">Most reps you’ve done at each weight.</p><table class="rr"><thead><tr><th>Weight</th><th>Best reps</th><th>Date</th></tr></thead><tbody>${RR.slice(0,12).map(r=>`<tr class="${r.live?'':'dim'}"><td>${r.w?esc(r.w)+' lbs':'Bodyweight'}</td><td class="num">${esc(r.r)}</td><td>${fmtD(r.t)}</td></tr>`).join('')}</tbody></table>${RR.length>12?`<p class="sm mute">+${RR.length-12} lighter weights</p>`:''}`;
  h+=(e.s.length?`<h3 style="margin-top:16px">How to do it</h3><ol class="steps">${e.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<div style="height:12px"></div>')+`
  <a class="btn2 wide yt" href="https://www.youtube.com/results?search_query=${encodeURIComponent(simpleName(e.n)+' exercise proper form')}" target="_blank" rel="noopener">Watch form videos on YouTube</a>`;
- if(S.pick)h+=`<button class="btn wide" data-a="add" data-v="${esc(id)}">Add to ${S.pick==='active'?'workout':esc(routine(S.pick)?.name||'routine')}</button>`;
+ if(S.pick==='replace')h+=`<button class="btn wide" data-a="add" data-v="${esc(id)}">Use as the replacement</button>`;
+ else if(S.pick)h+=`<button class="btn wide" data-a="add" data-v="${esc(id)}">Add to ${S.pick==='active'?'workout':esc(routine(S.pick)?.name||'routine')}</button>`;
  else if(!S.active||S.tab!=='workout')h+=`<button class="btn wide" data-a="addto" data-v="${esc(id)}">Add to a routine</button>`;
  if(e.custom)h+=`<button class="danger wide" data-a="delcustom" data-v="${esc(id)}">Delete custom exercise</button>`;
  h+=`<button class="ghost wide" data-a="close">Close</button>`;
@@ -486,14 +488,33 @@ function showNewEx(){
  $('#nex').onsubmit=ev=>{ev.preventDefault();const n=$('#nexn').value.trim();if(!n)return;
   const e={id:'cu_'+uid(),n,t:$('#next').value.trim().toLowerCase()||$('#nexb').value,eq:$('#nexe').value,bp:$('#nexb').value,s:[]};
   loadCustom([e]);saveCustom();closeSheet();S.q='';render();
-  if(S.pick){addEx(S.pick,e.id)}else toast('Saved '+n);};
+  if(S.pick==='replace')askReplace(e.id);else if(S.pick){addEx(S.pick,e.id)}else toast('Saved '+n);};
+}
+function askReplace(newId){
+ const r=routine(S.repl&&S.repl.rid),it=r&&r.items[S.repl.i];if(!it){S.pick=null;closeSheet();render();return}
+ const oldId=it.ex;if(oldId===newId){toast('That’s the same exercise');return}
+ const nW=S.workouts.filter(w=>w.ex.some(e=>e.id===oldId)).length,nR=S.routines.filter(x=>x!==r&&x.items.some(i=>i.ex===oldId)).length;
+ const o=esc(exName(oldId)),n=esc(exName(newId));
+ openSheet(`<h2>Replace ${o}?</h2><p class="mute">With <b>${n}</b>. ${nW?`${o} is in ${nW} past workout${nW>1?'s':''}${nR?` and ${nR} other routine${nR>1?'s':''}`:''}.`:'It has no past workouts.'}</p>
+ <button class="btn wide" id="rpOne" style="margin-bottom:4px">Swap it out in this routine</button>
+ <p class="sm mute" style="margin:0 0 14px">A different exercise. Past workouts stay as ${o}; ${n} starts its own history.</p>
+ ${nW||nR?`<button class="btn2 wide" id="rpAll" style="margin-bottom:4px">It’s the same exercise — update everywhere</button>
+ <p class="sm mute" style="margin:0 0 14px">Renames it in ${[nW?`${nW} past workout${nW>1?'s':''}`:'',nR?`${nR} other routine${nR>1?'s':''}`:'','this routine'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1')}, so charts, rep records and “last time” carry over.</p>`:''}
+ <button class="ghost wide" data-a="close">Cancel</button>`);
+ const done=msg=>{S.pick=null;S.tab='routines';S.view='routine';S.editId=r.id;closeSheet();persist();render();scrollTo(0,0);toast(msg)};
+ $('#rpOne').onclick=()=>{it.ex=newId;delete it.note;done(`Replaced with ${exName(newId)}`)};
+ const all=$('#rpAll');if(all)all.onclick=()=>{
+  for(const w of S.workouts)for(const e of w.ex)if(e.id===oldId)e.id=newId;
+  for(const x of S.routines)for(const i of x.items)if(i.ex===oldId)i.ex=newId;
+  if(S.active)for(const e of S.active.ex)if(e.id===oldId)e.id=newId;
+  local('liftlog.workouts',S.workouts);done(`Updated ${exName(oldId)} → ${exName(newId)} everywhere`)};
 }
 function showSettings(){
  openSheet(`<h2>Backup and settings</h2>
  <p class="mute sm">Your routines and workouts are saved only on this phone. Export a backup now and then — save it to Files or iCloud Drive.</p>
  <button class="btn wide" data-a="export" style="margin-bottom:8px">Export backup</button>
  <label class="btn2 wide" style="min-height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-bottom:16px">Import backup<input type="file" id="imp" accept="application/json,.json" style="display:none"></label>
- <p class="sm mute">App version 8 · ${S.workouts.length} workouts · ${S.routines.length} routines stored on this device.</p>
+ <p class="sm mute">App version 9 · ${S.workouts.length} workouts · ${S.routines.length} routines stored on this device.</p>
  <p class="sm mute">Exercise list: hasaneyldrm/exercises-dataset (MIT). Exercise images and animations © Gym visual — https://gymvisual.com/, loaded from that repository.</p>
  <button class="ghost wide" data-a="close">Done</button>`);
  $('#imp').onchange=ev=>{const f=ev.target.files[0];if(f)importData(f)};
@@ -551,9 +572,10 @@ document.addEventListener('click',ev=>{
  case 'ex':showEx(v);break;
  case 'addto':S.routines.length||S.active?showAddTo(v):(()=>{const r={id:uid(),name:'My routine',items:[newItem(v)]};S.routines.push(r);persist();closeSheet();S.tab='routines';S.view='routine';S.editId=r.id;render()})();break;
  case 'addto2':{closeSheet();if(v==='new'){const r={id:uid(),name:'New routine',items:[newItem(b.dataset.x)]};S.routines.push(r);persist();S.tab='routines';S.view='routine';S.editId=r.id;render();scrollTo(0,0)}else addEx(v,b.dataset.x);break}
- case 'add':addEx(S.pick,v);closeSheet();break;
+ case 'add':if(S.pick==='replace'){askReplace(v)}else{addEx(S.pick,v);closeSheet()}break;
+ case 'repl':S.repl={rid:S.editId,i:ei};S.pick='replace';S.tab='library';S.view=null;S.shown=60;render();scrollTo(0,0);break;
  case 'pick':S.pick=v;S.tab='library';S.view=null;S.shown=60;render();scrollTo(0,0);break;
- case 'pickdone':{const p=S.pick;S.pick=null;if(p==='active'){S.tab='workout';S.view=null}else{S.tab='routines';S.view='routine';S.editId=p}render();scrollTo(0,0);break}
+ case 'pickdone':{const p=S.pick;S.pick=null;if(p==='replace'){S.tab='routines';S.view='routine';S.editId=S.repl.rid}else if(p==='active'){S.tab='workout';S.view=null}else{S.tab='routines';S.view='routine';S.editId=p}render();scrollTo(0,0);break}
  case 'eqc':S.eq=v;S.shown=60;saveFilters();render();break;
  case 'more':S.shown+=60;$('#exlist').innerHTML=exList();hydrate($('#exlist'));break;
  case 'newr':{const r={id:uid(),name:'New routine',items:[]};S.routines.push(r);persist();S.view='routine';S.editId=r.id;render();scrollTo(0,0);break}
