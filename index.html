@@ -28,6 +28,10 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+/* no rubber-band bounce; only scroll where there's more content */
+html,body{overscroll-behavior:none;overflow-x:hidden;max-width:100%}
+.sheet{overscroll-behavior:contain}
+.chips{overscroll-behavior-x:contain;overflow-y:hidden;touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,.num{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em;margin:0;line-height:1.05}
 h1{font-size:36px}h2{font-size:24px}h3{font-size:20px}
