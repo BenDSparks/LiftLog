@@ -4,13 +4,13 @@ A personal workout tracker for iPhone, in the spirit of Hevy. It's a static web 
 
 ## Features
 
-- Exercise library: 873 exercises, with search and filters by muscle, equipment and level
-- Exercise detail: an animated demo (ExerciseDB GIF, or the bundled photos as a fallback), step-by-step instructions, target muscles and a YouTube form-video link
+- Exercise library: 1,324 exercises, with search, equipment chips (Bodyweight is selected first) and a body-part filter. Your filter choice is remembered
+- Exercise detail: an animated demo GIF for every exercise, step-by-step instructions, target and secondary muscles, rep records and a YouTube form-video link
 - Routines: exercises with sets × reps × lbs, a rest timer per exercise, and reordering. Includes two optional starter routines
 - Workout mode: check off sets, see last time's numbers, a rest timer with a beep, and an option to update the routine with today's numbers when you finish
 - History: past workouts, time, sets, volume and your best lift for each exercise
 - Backup: export and import a JSON file (through the iOS share sheet: save it to Files or iCloud Drive)
-- Offline: a service worker caches the app, the photos and every GIF you've viewed
+- Offline: a service worker caches the app and every image and GIF you've viewed
 
 ## Deploy to GitHub Pages
 
@@ -43,6 +43,6 @@ Edit the files and push. Then bump `VERSION` in `sw.js` (for example `v1` → `v
 
 ## Credits and licenses
 
-- Exercise list, instructions and photos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense). The photos are combined into two-frame WebP animations in `img/`.
-- Animated demos: [ExerciseDB](https://exercisedb.dev) free V1 API. The GIFs are © Gym visual (gymvisual.com). They're loaded from ExerciseDB's servers when you view an exercise and aren't stored in this repo. The free API is rate-limited, so the app caches the GIF it picks for each exercise. You can turn GIFs off in Backup → Animated demos. If the API address changes, set the new base URL in the browser console:
-  `localStorage.setItem('liftlog.gifbase', JSON.stringify('https://new-host/api/v1'))`
+- Exercise data (names, body parts, equipment, targets, instructions): [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), MIT License. A trimmed English-only copy is in `exercises.json`.
+- Exercise images and animations: **© Gym visual — https://gymvisual.com/**. That repository redistributes them at 180×180 with Gym visual's permission. Lift Log doesn't copy them into this repo: it loads them at runtime from that repository, pinned to one commit, and shows the attribution with every demo. If you ever share or publish Lift Log beyond personal use, check [Gym visual's terms](https://gymvisual.com/content/3-terms-and-conditions-of-use).
+- `legacy.json` maps the original exercise IDs (from free-exercise-db, public domain) to names, so routines and history from the first version are moved over to the new list automatically.

@@ -1,12 +1,13 @@
 // Lift Log service worker: works offline at the gym.
 // Bump VERSION whenever you change index.html or exercises.json so phones pick up the update.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `liftlog-shell-${VERSION}`;
 const MEDIA = 'liftlog-media';
 const SHELL_FILES = [
   './',
   'index.html',
   'exercises.json',
+  'legacy.json',
   'manifest.webmanifest',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
