@@ -1,6 +1,6 @@
 // Lift Log service worker: works offline at the gym.
 // Bump VERSION whenever you change index.html or exercises.json so phones pick up the update.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const SHELL = `liftlog-shell-${VERSION}`;
 const MEDIA = 'liftlog-media';
 const SHELL_FILES = [
@@ -15,7 +15,8 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache (GitHub Pages caches files for 10 minutes)
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -53,7 +54,7 @@ self.addEventListener('fetch', (e) => {
   // App files: network first so updates arrive, cache as offline fallback.
   if (sameOrigin) {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();

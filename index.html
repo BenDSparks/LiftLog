@@ -514,7 +514,7 @@ function showSettings(){
  <p class="mute sm">Your routines and workouts are saved only on this phone. Export a backup now and then — save it to Files or iCloud Drive.</p>
  <button class="btn wide" data-a="export" style="margin-bottom:8px">Export backup</button>
  <label class="btn2 wide" style="min-height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-bottom:16px">Import backup<input type="file" id="imp" accept="application/json,.json" style="display:none"></label>
- <p class="sm mute">App version 9 · ${S.workouts.length} workouts · ${S.routines.length} routines stored on this device.</p>
+ <p class="sm mute">App version 10 · ${S.workouts.length} workouts · ${S.routines.length} routines stored on this device.</p>
  <p class="sm mute">Exercise list: hasaneyldrm/exercises-dataset (MIT). Exercise images and animations © Gym visual — https://gymvisual.com/, loaded from that repository.</p>
  <button class="ghost wide" data-a="close">Done</button>`);
  $('#imp').onchange=ev=>{const f=ev.target.files[0];if(f)importData(f)};
@@ -628,7 +628,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeSheet()});
 
 Promise.all([fetch('exercises.json').then(r=>r.json()),fetch('legacy.json').then(r=>r.json()).catch(()=>({}))]).then(([d,leg])=>{LEGACY=leg;EX=d;for(const e of EX)EXM[e.id]=e;initStore()}).catch(()=>{$('#app').innerHTML='<p>Couldn’t load the exercise list. Close and reopen the app.</p>'});
 renderTabs();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 </script>
 </body>
