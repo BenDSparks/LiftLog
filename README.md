@@ -8,7 +8,11 @@ A personal workout tracker for iPhone, in the spirit of Hevy. It's a static web 
 - Exercise detail: an animated demo GIF for every exercise, step-by-step instructions, target and secondary muscles, rep records and a YouTube form-video link
 - Routines: exercises with sets × reps × lbs, a rest timer per exercise, and reordering. Includes two optional starter routines
 - Workout mode: check off sets, see last time's numbers, a rest timer with a beep, and an option to update the routine with today's numbers when you finish
-- History: past workouts, time, sets, volume and your best lift for each exercise
+- History: a month calendar, a weekly streak, past workouts you can edit (sets, exercises, date, duration, notes), records and progress charts
+- Timed sets (with a countdown or stopwatch) and distance-and-time sets, chosen per exercise
+- Set types: warm-up (W), drop set (D) and to-failure (F). Warm-ups don't count toward records or volume
+- Routine folders and duplicating routines; supersets; notes on each exercise; custom exercises
+- Body: weight log and body measurements (waist, chest, hips, arm, thigh, calf, neck, body fat %), with charts
 - Backup: export and import a JSON file (through the iOS share sheet: save it to Files or iCloud Drive)
 - Offline: a service worker caches the app and every image and GIF you've viewed
 
