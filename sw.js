@@ -1,6 +1,6 @@
 // Lift Log service worker: works offline at the gym.
 // Bump VERSION whenever you change index.html or exercises.json so phones pick up the update.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const SHELL = `liftlog-shell-${VERSION}`;
 const MEDIA = 'liftlog-media';
 const SHELL_FILES = [
@@ -66,4 +66,21 @@ self.addEventListener('fetch', (e) => {
     );
   }
   // Anything else (the ExerciseDB API) goes straight to the network; the app caches its own picks.
+});
+
+// Rest-timer notifications: the Lift Log push server sends an encrypted {title, body, tag} message.
+// iOS requires every push to show a notification right away.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Lift Log', {
+    body: d.body || '', tag: d.tag || 'liftlog', renotify: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) if ('focus' in c) return c.focus();
+    return self.clients.openWindow('./');
+  }));
 });

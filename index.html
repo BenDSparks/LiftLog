@@ -163,7 +163,7 @@ a.btn2{display:flex;align-items:center;justify-content:center;min-height:44px;bo
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <script>
 {
-const VERSION=16;
+const VERSION=17;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -252,6 +252,28 @@ function initStore(){
 window.addEventListener('pagehide',()=>{clearTimeout(saveT);flush()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(saveT);flush()}else wake()});
 // keep the screen on during a workout (iOS 16.4+)
+/* ---------- rest-timer notifications (Web Push via the Lift Log Cloudflare Worker) ---------- */
+let PUSHURL=local('liftlog.pushurl')||'';S.push=local('liftlog.push');let pushPending=false;
+const standalone=()=>!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+fetch('push.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.url){PUSHURL=j.url.replace(/\/$/,'');local('liftlog.pushurl',PUSHURL)}}).catch(()=>{});
+function unb64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+function pushPost(path,data){if(!S.push||!PUSHURL)return Promise.resolve(null);return fetch(PUSHURL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:S.push,...(data||{})}),keepalive:true}).then(r=>r.json()).catch(()=>null)}
+function pushSchedule(endMs,body){if(!S.push)return;pushPending=true;pushPost('/schedule',{at:endMs+1500,title:'Rest’s up',body})}
+function pushCancel(){if(!S.push||!pushPending)return;pushPending=false;pushPost('/cancel')}
+async function enablePush(){
+ try{
+  if(!PUSHURL){toast('The notification server isn’t set up yet');return}
+  const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Notifications are blocked — allow them in Settings › Notifications › Lift Log');return}
+  const reg=await navigator.serviceWorker.ready,k=await fetch(PUSHURL+'/vapid').then(r=>r.json());
+  let sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();
+  sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(k.publicKey)});
+  S.push=sub.toJSON();local('liftlog.push',S.push);showSettings();toast('Rest notifications on');
+ }catch(e){toast('Couldn’t turn on notifications: '+(e&&e.message||'error'))}
+}
+async function disablePush(){pushCancel();try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}S.push=null;local('liftlog.push',null);showSettings();toast('Rest notifications off')}
+// keep the saved subscription in step with the phone (iOS can rotate or drop it)
+if(S.push&&pushSupported())navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(sub=>{S.push=sub?sub.toJSON():null;local('liftlog.push',S.push)}).catch(()=>{});
 let wl=null;async function wake(){try{if(S.active&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}if(!S.active&&wl){wl.release();wl=null}}catch(e){}}
 
 /* ---------- backup ---------- */
@@ -681,11 +703,20 @@ function askReplace(newId){
   if(S.active)for(const e of S.active.ex)if(e.id===oldId)e.id=newId;
   saveWorkouts();done(`Updated ${exName(oldId)} → ${exName(newId)} everywhere`)};
 }
+function pushBlock(){
+ let inner;
+ if(!pushSupported()||!standalone())inner=`<p class="sm mute" style="margin:6px 0 0">Open Lift Log from its Home Screen icon to turn these on (iOS 16.4 or newer).</p>`;
+ else if(!PUSHURL)inner=`<p class="sm mute" style="margin:6px 0 0">The notification server isn’t set up yet.</p>`;
+ else if(S.push)inner=`<p class="sm mute" style="margin:6px 0 10px">On. When a rest timer ends you’ll get a notification, even with the phone locked.</p><div class="row" style="gap:8px"><button class="btn2 grow" data-a="pushtest">Send a test</button><button class="ghost" data-a="pushoff">Turn off</button></div>`;
+ else inner=`<p class="sm mute" style="margin:6px 0 10px">Get a notification when your rest is over, even with the phone locked.</p><button class="btn wide" data-a="pushon">Turn on rest notifications</button>`;
+ return `<div class="card" style="padding:12px;margin-bottom:14px"><b>Rest notifications</b>${inner}</div>`;
+}
 function showSettings(){
  openSheet(`<h2>Backup and settings</h2>
  <p class="mute sm">Your routines and workouts are saved only on this phone. Export a backup now and then — save it to Files or iCloud Drive.</p>
  <button class="btn wide" data-a="export" style="margin-bottom:8px">Export backup</button>
  <label class="btn2 wide" style="min-height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-bottom:16px">Import backup<input type="file" id="imp" accept="application/json,.json" style="display:none"></label>
+${pushBlock()}
  <p class="sm mute">App version ${VERSION} · ${S.workouts.length} workouts · ${S.routines.length} routines stored on this device.</p>
  <p class="sm mute">Exercise list: hasaneyldrm/exercises-dataset (MIT). Exercise images and animations © Gym visual — https://gymvisual.com/, loaded from that repository.</p>
  <button class="ghost wide" data-a="close">Done</button>`);
@@ -726,15 +757,22 @@ function finish(){
 let actx=null;
 function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
 function beep(){try{audio();[0,.25,.5].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,actx.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d+.2);o.connect(g).connect(actx.destination);o.start(actx.currentTime+d);o.stop(actx.currentTime+d+.22)})}catch(e){}}
-function startRest(sec){if(!sec)return;audio();S.rest={end:Date.now()+sec*1000,total:sec};$('#rest').classList.remove('ding');$('#rest').classList.add('on');tick()}
-function stopRest(){S.rest=null;$('#rest').classList.remove('on','ding')}
+function startRest(sec,body){if(!sec)return;audio();S.rest={end:Date.now()+sec*1000,total:sec,body:body||''};pushSchedule(S.rest.end,S.rest.body);$('#rest').classList.remove('ding');$('#rest').classList.add('on');tick()}
+function stopRest(){pushCancel();S.rest=null;$('#rest').classList.remove('on','ding')}
 // after a set is checked off in the active workout: superset hand-off or rest timer, plus record toast
 function afterDone(ei,si){
  const L=S.active.ex,e=L[ei],s=e.sets[si],nx=e.ss&&L[ei+1]&&L[ei+1].ss===e.ss?ei+1:-1,isPR=prFlags(S.active,true)[ei][si],k=kindOf(e.id);
  const what=k==='reps'?`${num(s.r)} reps at ${num(s.w)} lbs`:k==='time'?fmtT(num(s.d)):`${num(s.m)} mi`;
  if(nx>=0){stopRest();toast((isPR?'New record! ':'')+'Superset — next: '+exName(L[nx].id))}
- else{startRest(+e.rest);if(isPR)toast(`New ${prWord(k)}: ${what}`)}
+ else{startRest(+e.rest,nextUp(ei,si));if(isPR)toast(`New ${prWord(k)}: ${what}`)}
  persist();render();if(nx>=0)setTimeout(()=>{const c=$('#card'+nx);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})},30);
+}
+function nextUp(ei,si){
+ const L=S.active.ex,cur=L[ei],j=cur.sets.findIndex(s=>!s.done);
+ if(j>=0)return `Next: ${exName(cur.id)} — set ${setLabel(cur.sets,j)}`;
+ for(let i=ei+1;i<L.length;i++)if(L[i].sets.some(s=>!s.done))return `Next: ${exName(L[i].id)}`;
+ for(let i=0;i<ei;i++)if(L[i].sets.some(s=>!s.done))return `Next: ${exName(L[i].id)}`;
+ return 'All sets done — tap Finish when you’re ready.';
 }
 function stopTimer(save){
  const T=S.timer;if(!T)return;S.timer=null;if(!S.active||!S.active.ex[T.ei])return render();
@@ -748,7 +786,7 @@ function tick(){
   if(T.target&&sec>=T.target){beep();stopTimer(true)}}
  if(!S.rest)return;const left=(S.rest.end-Date.now())/1000;
  $('#restnum').textContent=fmtT(left);$('#restfill').style.width=Math.max(0,100-left/S.rest.total*100)+'%';
- if(left<=0){beep();$('#rest').classList.add('ding');S.rest=null;setTimeout(()=>{if(!S.rest)$('#rest').classList.remove('on','ding')},2500)}
+ if(left<=0){beep();if(document.visibilityState==='visible')pushCancel();else pushPending=false;$('#rest').classList.add('ding');S.rest=null;setTimeout(()=>{if(!S.rest)$('#rest').classList.remove('on','ding')},2500)}
 }
 setInterval(tick,250);
 
@@ -795,8 +833,11 @@ document.addEventListener('click',ev=>{
   if(S.timer)stopTimer(false);const s=S.active.ex[ei].sets[si];S.timer={c:'a',ei,si,start:Date.now(),target:num(s.d)||0};stopRest();render();break}
  case 'finish':if(S.timer)stopTimer(false);finish();break;
  case 'discard':ask('Discard this workout? Nothing from it will be saved.','Discard workout',()=>{S.active=null;S.timer=null;stopRest();persist();render();wake()});break;
- case 'rest-':if(S.rest){S.rest.end-=15000;S.rest.total=Math.max(1,S.rest.total-15);tick()}break;
- case 'rest+':if(S.rest){S.rest.end+=15000;S.rest.total+=15;tick()}break;
+ case 'rest-':if(S.rest){S.rest.end-=15000;S.rest.total=Math.max(1,S.rest.total-15);pushSchedule(S.rest.end,S.rest.body);tick()}break;
+ case 'rest+':if(S.rest){S.rest.end+=15000;S.rest.total+=15;pushSchedule(S.rest.end,S.rest.body);tick()}break;
+ case 'pushon':enablePush();break;
+ case 'pushoff':disablePush();break;
+ case 'pushtest':pushPost('/test').then(r=>toast(r&&r.ok?'Test sent — lock your phone to see it':'Couldn’t reach the notification server'));break;
  case 'restskip':stopRest();break;
  case 'settings':showSettings();break;
  case 'newex':showNewEx();break;

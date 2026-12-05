@@ -1,0 +1,16 @@
+name = "liftlog-push"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://bendsparks.github.io"
+VAPID_SUBJECT = "https://bendsparks.github.io/LiftLog/"
+
+[[durable_objects.bindings]]
+name = "TIMERS"
+class_name = "PushTimer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushTimer"]
