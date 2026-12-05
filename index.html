@@ -160,7 +160,7 @@ a.btn2{display:flex;align-items:center;justify-content:center;min-height:44px;bo
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <script>
 {
-const VERSION=12;
+const VERSION=13;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -333,14 +333,16 @@ function exSeries(id,m){
    if(m==='max'&&R)x=W;else if(m==='orm'&&R&&W)x=W*(1+R/30);else if(m==='reps'&&R)x=R;else if(m==='vol'&&R){x=W*R;sum=true}
    else if(m==='dur'&&D)x=D;else if(m==='dtot'&&D){x=D;sum=true}else if(m==='dist'&&M)x=M;else if(m==='mtot'&&M){x=M;sum=true}
    if(x==null)continue;v=sum?(v||0)+x:Math.max(v??-1,x)}
-  if(v!=null)out.push({t:w.t,v:Math.round(v*100)/100})}
+  if(v!=null)out.push({t:w.t,v:m==='orm'||m==='vol'||m==='max'||m==='reps'?Math.round(v):Math.round(v*100)/100})}
  return out;
 }
 function defMetric(id){const k=kindOf(id);return k==='time'?'dur':k==='dist'?'dist':doneSets(id).some(s=>s.w>0)?'max':'reps'}
 function drawChart(el,pts,unit){
- if(!el)return;const W=el.clientWidth||320,H=170,pl=44,pr=12,pt=14,pb=24,F=v=>unit==='time'?fmtT(v):String(Math.round(v*10)/10);
+ if(!el)return;const whole=unit==='reps'||unit==='lbs',W=el.clientWidth||320,H=170,pl=44,pr=12,pt=14,pb=24,F=v=>unit==='time'?fmtT(v):whole?String(Math.round(v)):String(Math.round(v*10)/10);
  if(!pts.length){el.innerHTML='<p class="sm mute" style="padding:20px 0;text-align:center">No data yet.</p>';return}
  const vs=pts.map(p=>p.v);let lo=Math.min(...vs),hi=Math.max(...vs);if(lo===hi){lo=lo-1;hi=hi+1}const pad=(hi-lo)*.12;lo=Math.max(0,lo-pad);hi=hi+pad;
+ // reps and pounds: whole-number axis (even, so the middle line is whole too)
+ if(whole){lo=Math.max(0,Math.floor(lo));hi=Math.ceil(hi);if(hi-lo<2)hi=lo+2;if((hi-lo)%2)hi++}
  const t0=pts[0].t,t1=pts[pts.length-1].t,X=t=>pts.length===1?(pl+W-pr)/2:pl+(t-t0)/((t1-t0)||1)*(W-pl-pr),Y=v=>pt+(1-(v-lo)/(hi-lo))*(H-pt-pb);
  const line=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join(' ');
  const area=line+` L${X(t1).toFixed(1)} ${H-pb} L${X(t0).toFixed(1)} ${H-pb} Z`;
