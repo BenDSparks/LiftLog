@@ -149,6 +149,9 @@ a.btn2{display:flex;align-items:center;justify-content:center;min-height:44px;bo
 .cal span.blank{min-height:38px}
 .calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .fhead{font:600 13px/1 Inter,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:18px 2px 8px}
+.mrow{display:grid;grid-template-columns:92px minmax(0,1fr) 58px;gap:10px;align-items:center;padding:5px 0}
+.mname{font-size:14px;font-weight:600}.mval{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.mbar{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}.mbar span{display:block;height:100%;background:var(--acc);border-radius:6px}
 .hint{font-size:12px;color:var(--mute);margin:8px 2px 0}
 </style>
 </head>
@@ -160,7 +163,7 @@ a.btn2{display:flex;align-items:center;justify-content:center;min-height:44px;bo
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <script>
 {
-const VERSION=13;
+const VERSION=14;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -197,12 +200,20 @@ const STARTERS=[
 const KINDS=[['reps','Weight & reps'],['time','Time'],['dist','Distance & time']];
 const KIND_DEF={cu_hevy_c6c9b8a0:'time',cu_hevy_150e076b:'time',cu_hevy_991833c2:'time',cu_hevy_79ef4e4f:'time',cu_hevy_ac1bb830:'dist'};
 const STY=['', 'w','d','f'],STYNAME={w:'Warm-up',d:'Drop set',f:'To failure'};
+// muscle groups: every dataset/custom muscle name maps to one of these
+const MGROUPS=['Chest','Back','Lower back','Shoulders','Traps','Biceps','Triceps','Forearms','Core','Glutes','Quads','Hamstrings','Calves','Hips','Cardio'];
+const MMAP={pectorals:'Chest',chest:'Chest','upper chest':'Chest',lats:'Back','latissimus dorsi':'Back','upper back':'Back',back:'Back',rhomboids:'Back',spine:'Lower back','lower back':'Lower back',
+ delts:'Shoulders',shoulders:'Shoulders',deltoids:'Shoulders','rear deltoids':'Shoulders','rotator cuff':'Shoulders',traps:'Traps',trapezius:'Traps','levator scapulae':'Traps',sternocleidomastoid:'Traps',neck:'Traps',
+ biceps:'Biceps',brachialis:'Biceps',triceps:'Triceps',forearms:'Forearms',wrists:'Forearms','wrist flexors':'Forearms','wrist extensors':'Forearms',hands:'Forearms','grip muscles':'Forearms',
+ abs:'Core',core:'Core',obliques:'Core',abdominals:'Core','lower abs':'Core','serratus anterior':'Core','hip flexors':'Core',waist:'Core',
+ glutes:'Glutes',quads:'Quads',quadriceps:'Quads',hamstrings:'Hamstrings',calves:'Calves',soleus:'Calves',ankles:'Calves','ankle stabilizers':'Calves',feet:'Calves',shins:'Calves',
+ adductors:'Hips',abductors:'Hips',groin:'Hips','inner thighs':'Hips','cardiovascular system':'Cardio',cardio:'Cardio'};
 const MEAS=[['waist','Waist'],['chest','Chest'],['hips','Hips'],['arm','Arm'],['thigh','Thigh'],['calf','Calf'],['neck','Neck'],['bf','Body fat %']];
 
 let EX=[],EXM={},LEGACY={};
 const S={tab:'workout',view:null,editId:null,histId:null,pick:null,q:'',bp:'',eq:'body weight',shown:60,
  routines:[],active:null,workouts:[],body:[],meas:[],kinds:{},edit:null,mode:'loading',rest:null,timer:null,metric:{},
- calM:0,calDay:null,bodyTab:'weight',measSel:'waist'};
+ calM:0,calDay:null,musP:'7',bodyTab:'weight',measSel:'waist'};
 
 /* ---------- storage: this device (localStorage) ---------- */
 let saveT=0;
@@ -295,6 +306,10 @@ function prFlags(w,isActive){return w.ex.map(e=>{const k=kindOf(e.id),prior=allD
   else if(k==='time'){const P=prior.filter(p=>p.d>0);pr=D>0&&P.length>0&&D>Math.max(...P.map(p=>p.d))}
   else{const P=prior.filter(p=>p.m>0);pr=M>0&&P.length>0&&M>Math.max(...P.map(p=>p.m))}
   prior.push({w:W,r:R,d:D,m:M});return pr})})}
+// sets per muscle group: 1 for the main muscle, ½ for each secondary muscle; warm-ups don't count
+function muscleSets(ws){const o={};for(const w of ws)for(const e of w.ex){const x=EXM[e.id];if(!x)continue;const n=e.sets.filter(counts).length;if(!n)continue;
+ const main=MMAP[x.t]||MMAP[x.bp];if(main)o[main]=(o[main]||0)+n;
+ const sec=new Set(x.sm.map(m=>MMAP[m]).filter(g=>g&&g!==main));for(const g of sec)o[g]=(o[g]||0)+n/2}return o}
 const prCount=(w,a)=>prFlags(w,a).flat().filter(Boolean).length;
 const PR='<span class="pr">PR</span>';
 const prWord=k=>k==='reps'?'rep record':k==='time'?'time record':'distance record';
@@ -513,12 +528,21 @@ function vCalendar(){
  for(let d=1;d<=days;d++){const k=`${Y}-${M}-${d}`,c=has.get(k);g+=`<button class="${c?'has':''} ${k===tk?'today':''} ${S.calDay===k?'sel':''}" ${c?`data-a="calday" data-v="${k}" aria-label="${d}: ${c} workout${c>1?'s':''}"`:'disabled aria-hidden="true" tabindex="-1" style="opacity:1;cursor:default"'}>${d}</button>`}
  return `<div class="card"><div class="calhead"><button class="x" data-a="calm" data-v="-1" aria-label="Previous month">‹</button><b>${base.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button class="x" data-a="calm" data-v="1" aria-label="Next month" ${S.calM>=0?'disabled':''}>›</button></div><div class="cal">${g}</div><p class="sm mute" style="margin:8px 0 0;text-align:center">${nMonth} workout${nMonth===1?'':'s'} this month</p></div>`;
 }
+function vMuscles(){
+ const P=S.musP,since=P==='7'?weekStart(Date.now()):P==='30'?Date.now()-30*864e5:0,ws=S.workouts.filter(w=>w.t>=since),M=muscleSets(ws);
+ const rows=MGROUPS.filter(g=>M[g]>0).sort((a,b)=>M[b]-M[a]),max=Math.max(1,...rows.map(g=>M[g])),none=MGROUPS.filter(g=>!(M[g]>0)&&g!=='Cardio');
+ return `<div class="card"><div class="row" style="margin-bottom:8px"><h3 class="grow">Muscles worked</h3></div>
+ <div class="chips" style="margin:0 -16px 8px">${[['7','This week'],['30','30 days'],['all','All time']].map(([k,l])=>`<button class="${P===k?'on':''}" data-a="musp" data-v="${k}">${l}</button>`).join('')}</div>
+ ${rows.length?rows.map(g=>`<div class="mrow"><span class="mname">${g}</span><span class="mbar"><span style="width:${Math.max(4,M[g]/max*100)}%"></span></span><span class="mval">${Math.round(M[g])} set${Math.round(M[g])===1?'':'s'}</span></div>`).join(''):'<p class="sm mute" style="margin:4px 0">No workouts in this period.</p>'}
+ ${rows.length&&none.length?`<p class="sm mute" style="margin:10px 0 0">Not worked: ${none.join(', ')}</p>`:''}
+ <p class="hint" style="margin-top:6px">Counts each set for its main muscle, and half a set for muscles it works secondarily.</p></div>`;
+}
 function vHistory(){
  let h=`<div class="top"><h1>History</h1><div class="row" style="gap:6px"><button class="btn2" data-a="body">Body</button><button class="btn2" data-a="settings">Backup</button></div></div>`;
  if(!S.workouts.length)return h+`<div class="card empty"><h2>No workouts yet</h2><p class="mute">Finished workouts show up here with your sets, volume and personal bests.</p></div>`;
  const wk=S.workouts.filter(w=>w.t>=weekStart(Date.now())).length,st=streak();
  h+=`<div class="stat" style="margin:0 0 12px"><div><div class="num">${wk}</div><div class="sm mute">This week</div></div><div><div class="num">${st}</div><div class="sm mute">Week streak</div></div><div><div class="num">${S.workouts.length}</div><div class="sm mute">Workouts</div></div></div>`;
- h+=vCalendar();
+ h+=vMuscles()+vCalendar();
  let list=S.workouts;
  if(S.calDay){list=list.filter(w=>dayKey(w.t)===S.calDay);h+=`<div class="row" style="margin:4px 0 8px"><span class="grow sm mute">Showing ${list.length} workout${list.length===1?'':'s'} on ${fmtD(list[0]?list[0].t:Date.now())}</span><button class="ghost mini" data-a="calday" data-v="">Show all</button></div>`}
  return h+list.map(w=>{const v=vol(w),n=prCount(w,false);return `<button class="card wide" style="text-align:left;display:block" data-a="hist" data-v="${w.id}"><div class="row"><h3 class="grow">${esc(w.name)}</h3><span class="sm mute">${fmtD(w.t)}</span></div><div class="sm mute">${fmtT(((w.end||w.t)-w.t)/1000)} · ${v.n} sets${load(v)?' · '+load(v):''}${n?` · <b class="prtxt">${n} PR${n>1?'s':''}</b>`:''}</div><div class="sm" style="margin-top:4px">${w.ex.map(e=>esc(exName(e.id))).join(' · ')}</div></button>`}).join('');
@@ -560,6 +584,7 @@ function vHistItem(){
  let h=`<div class="top"><button class="ghost" style="padding-left:0" data-a="back">‹ History</button><button class="btn2" data-a="hedit">Edit</button></div><h1>${esc(w.name)}</h1><p class="mute">${new Date(w.t).toLocaleString(undefined,{dateStyle:'full',timeStyle:'short'})}</p>
  ${w.note?`<p class="exnote" style="margin:-6px 0 12px">${esc(w.note)}</p>`:''}
  <div class="stat" style="margin-bottom:14px"><div><div class="num">${fmtT(((w.end||w.t)-w.t)/1000)}</div><div class="sm mute">Time</div></div><div><div class="num">${v.n}</div><div class="sm mute">Sets</div></div><div><div class="num">${v.v?v.v.toLocaleString():v.r?v.r.toLocaleString():v.m?Math.round(v.m*100)/100:fmtT(v.d)}</div><div class="sm mute">${v.v?'lbs volume':v.r?'Total reps':v.m?'Miles':'Total time'}</div></div></div>`;
+ {const M=muscleSets([w]),g=MGROUPS.filter(x=>M[x]>=1).sort((a,b)=>M[b]-M[a]);if(g.length)h+=`<div style="margin:-4px 0 12px">${g.map(x=>`<span class="tag">${x}</span>`).join('')}</div>`}
  const SI=ssInfo(w.ex);
  h+=w.ex.map((e,ei)=>{const k=kindOf(e.id);return `<div class="card${ssCls(SI[ei])}">${ssHead(SI[ei])}<div class="exhead"><img class="thumb" data-img="${esc(e.id)}" alt=""><button class="nm grow" data-a="ex" data-v="${esc(e.id)}">${esc(exName(e.id))}</button></div>${e.sets.map((s,j)=>[s,j]).filter(([s])=>s.done).map(([s,j])=>`<div class="row sm" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="sty ${s.ty||''}" style="min-height:0;display:inline-block;text-align:center">${setLabel(e.sets,j)}</span><span class="grow">${setLine(s,k)}${s.ty?` <span class="mute">· ${STYNAME[s.ty]}</span>`:''}</span>${P[ei][j]?PR:''}</div>`).join('')||'<p class="sm mute">No sets completed</p>'}</div>`}).join('');
  return h+`<button class="danger wide" data-a="delw">Delete workout</button>`;
@@ -786,6 +811,7 @@ document.addEventListener('click',ev=>{
  case 'measdel':S.meas.splice(+v,1);saveMeas();render();break;
  case 'msel':S.measSel=v;render();break;
  case 'calm':S.calM=Math.min(0,S.calM+(+v));S.calDay=null;render();break;
+ case 'musp':S.musP=v;render();break;
  case 'calday':S.calDay=v||null;render();break;
  case 'export':exportData();break;
  case 'hist':S.view='hist';S.histId=v;render();scrollTo(0,0);break;
