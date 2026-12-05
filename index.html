@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Lift Log</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,7 +26,7 @@
 --line:light-dark(#e2e2dc,#2a2e36);--acc:light-dark(#2448e8,#6f8cff);--accink:#fff;--soft:light-dark(#e8ecff,#1e2540);
 --ok:light-dark(#178a4c,#3ccf7e);--oksoft:light-dark(#e3f5ea,#163223);--bad:light-dark(#c62f2f,#ff6b6b);--warm:light-dark(#b45309,#f5a524)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0;touch-action:manipulation}  /* no double-tap zoom; pinch zoom still works */
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}  /* no double-tap zoom */
 html,body{height:100%}
 /* no rubber-band bounce; only scroll where there's more content */
 html,body{overscroll-behavior:none;overflow-x:hidden;max-width:100%}
@@ -163,7 +163,7 @@ a.btn2{display:flex;align-items:center;justify-content:center;min-height:44px;bo
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <script>
 {
-const VERSION=15;
+const VERSION=16;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -849,6 +849,9 @@ document.addEventListener('focusout',ev=>fillLast(ev.target));
 document.addEventListener('keydown',ev=>{const t=ev.target;if(ev.key!=='Enter'||!t.matches||!t.matches('.sets input'))return;ev.preventDefault();fillLast(t);
  const all=[...document.querySelectorAll('.sets input')],nx=all[all.indexOf(t)+1];if(nx)nx.focus();else t.blur()});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeSheet()});
+// no pinch zoom: iOS ignores user-scalable=no, so block its gesture events and two-finger moves
+for(const t of ['gesturestart','gesturechange','gestureend'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 
 Promise.all([fetch('exercises.json').then(r=>r.json()),fetch('legacy.json').then(r=>r.json()).catch(()=>({}))]).then(([d,leg])=>{LEGACY=leg;EX=d;for(const e of EX)EXM[e.id]=e;initStore()}).catch(()=>{$('#app').innerHTML='<p>Couldn’t load the exercise list. Close and reopen the app.</p>'});
 renderTabs();
